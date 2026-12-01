@@ -1,0 +1,40 @@
+name: Fuzz
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'fuzz/**']
+  schedule:
+    - cron: '0 3 * * 1'   # weekly, Monday 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Restore fuzz corpus
+        uses: actions/cache@v4
+        with:
+          path: .fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Run Jazzer.js targets
+        env:
+          FUZZ_SECONDS: '60'
+          FUZZ_CORPUS_DIR: .fuzz-corpus
+          FUZZ_ARTIFACT_DIR: fuzz-artifacts
+        run: npm run fuzz
+      - name: Upload crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: fuzz-artifacts/
